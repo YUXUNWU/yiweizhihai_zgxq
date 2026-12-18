@@ -1,5 +1,8 @@
 import type { Env } from './env';
-import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '../shared/protocol';
+import {
+  AI_LEVELS, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH,
+  type AiLevel, type GameMode,
+} from '../shared/protocol';
 
 export { Room } from './room';
 
@@ -34,6 +37,13 @@ export default {
 
       // 开房间：创建房间码并登记到 D1，同时初始化对应的 Durable Object
       if (path === '/api/rooms' && request.method === 'POST') {
+        const body = (await request.json().catch(() => ({}))) as {
+          mode?: string; aiSide?: string; aiLevel?: string;
+        };
+        const mode: GameMode = body.mode === 'pve' ? 'pve' : 'pvp';
+        const aiSide = body.aiSide === 'red' || body.aiSide === 'black' ? body.aiSide : null;
+        const aiLevel: AiLevel = AI_LEVELS.includes(body.aiLevel as AiLevel)
+          ? body.aiLevel as AiLevel : 'normal';
         const now = Date.now();
         for (let i = 0; i < 8; i++) {
           const code = randomCode();
@@ -45,9 +55,14 @@ export default {
           await roomStub(env, code).fetch('https://do/init', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ code }),
+            body: JSON.stringify({
+              code,
+              mode,
+              aiSide: mode === 'pve' ? (aiSide ?? 'black') : null,
+              aiLevel,
+            }),
           });
-          return json({ code, url: `${url.origin}/?r=${code}` });
+          return json({ code, url: `${url.origin}/?r=${code}`, mode, aiSide, aiLevel });
         }
         return json({ error: '房间码生成失败，请重试' }, 503);
       }

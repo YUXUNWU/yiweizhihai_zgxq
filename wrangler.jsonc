@@ -45,6 +45,16 @@
 			"remote": true
 		}
 	],
+	// 双入口共存（可选）：workers.dev 与自有域名可同时指向本 Worker、共享同一套 DO/D1
+	// 买了域名后取消下面两行注释并替换域名，再 push 触发部署。
+	// 注意：一旦出现 routes 且未显式声明 workers_dev，会被推断为 false 而关掉 workers.dev 入口。
+	"workers_dev": true,
+	"routes": [
+		{
+			"pattern": "xiangqi-room.yiweizhihai.fun",
+			"custom_domain": true
+		}
+	],
 	"observability": {
 		"enabled": true
 	}

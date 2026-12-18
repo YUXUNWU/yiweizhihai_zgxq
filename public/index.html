@@ -14,7 +14,7 @@
     <header class="topbar">
       <div class="brand">
         <span class="brand-mark">象</span>
-        <div><h1>中国象棋</h1><p>双人联机 · 免登录 · 免费</p></div>
+        <div><h1>中国象棋</h1><p>双人 / 人机 · 免登录 · 免费</p></div>
       </div>
       <div class="net" id="net"><i></i><span id="net-text">连接中</span></div>
     </header>
@@ -41,6 +41,7 @@
       <button id="btn-restart">再来一局</button>
     </div>
     <div class="actions secondary">
+      <button id="btn-ai">人机对战</button>
       <button id="btn-new">开新房间</button>
       <button id="btn-join">进房间</button>
       <button id="btn-history">棋谱</button>
@@ -63,6 +64,28 @@
       <div class="modal-actions">
         <button class="primary" id="btn-copy2">复制房间链接</button>
         <button id="btn-qr-close">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="ai-modal" hidden>
+    <div class="modal-card">
+      <h2>人机对战</h2>
+      <p>选择执方与难度，点开始后自动进入对局</p>
+      <label class="field-label" for="ai-human-side">我执</label>
+      <select id="ai-human-side">
+        <option value="red">红方（电脑执黑）</option>
+        <option value="black">黑方（电脑执红）</option>
+      </select>
+      <label class="field-label" for="ai-level">难度</label>
+      <select id="ai-level">
+        <option value="easy">入门</option>
+        <option value="normal" selected>普通</option>
+        <option value="hard">进阶</option>
+      </select>
+      <div class="modal-actions">
+        <button class="primary" id="btn-ai-start">开始对局</button>
+        <button id="btn-ai-close">取消</button>
       </div>
     </div>
   </div>

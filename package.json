@@ -6,14 +6,14 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "dev": "npm run build && wrangler dev",
-    "deploy": "npm run build && wrangler d1 migrations apply xiangqi-db --remote && wrangler deploy",
+    "dev": "npm run d1:local && npm run build && wrangler dev",
+    "deploy": "npm run build && wrangler d1 migrations apply xiangqi-db --remote --force && wrangler deploy",
     "test": "node scripts/test.mjs && node scripts/e2e.mjs",
     "test:e2e": "node scripts/e2e.mjs",
     "check": "tsc --noEmit",
     "d1:create": "wrangler d1 create xiangqi-db",
-    "d1:local": "wrangler d1 migrations apply xiangqi-db --local",
-    "d1:remote": "wrangler d1 migrations apply xiangqi-db --remote"
+    "d1:local": "wrangler d1 migrations apply xiangqi-db --local --force",
+    "d1:remote": "wrangler d1 migrations apply xiangqi-db --remote --force"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20250101.0",

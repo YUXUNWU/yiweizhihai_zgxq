@@ -3,7 +3,18 @@ import type { Board, Side } from './xiangqi';
 export type Seat = Side | 'spectator';
 export type RoomStatus = 'waiting' | 'playing' | 'finished';
 
-export interface RoomState {
+export type GameMode = 'pvp' | 'pve';
+export type AiLevel = 'easy' | 'normal' | 'hard';
+export const AI_LEVELS: readonly AiLevel[] = ['easy', 'normal', 'hard'];
+export const AI_CLIENT_ID = '__AI__';
+
+export interface RoomConfig {
+  mode: GameMode;
+  aiSide: Side | null;
+  aiLevel: AiLevel;
+}
+
+export interface RoomState extends RoomConfig {
   code: string;
   board: Board;
   turn: Side;

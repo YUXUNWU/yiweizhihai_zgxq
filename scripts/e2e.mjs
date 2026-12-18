@@ -3,12 +3,14 @@
 import { build } from 'esbuild';
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const out = await build({
   entryPoints: ['src/worker/room.ts'],
   bundle: true, write: false, format: 'esm', platform: 'neutral', target: 'es2022',
 });
-const bundlePath = '/data/workspace/.room-e2e-bundle.mjs';
+const bundlePath = join(tmpdir(), '.room-e2e-bundle.mjs');
 await writeFile(bundlePath, out.outputFiles[0].text);
 const { Room } = await import(bundlePath);
 
@@ -202,6 +204,113 @@ await (async () => {
     assert.equal(r3.status, 101);
     assert.equal(lastState(socks.at(-1)).you, 'black');
     assert.deepEqual(lastState(socks.at(-1)).online, { red: true, black: true });
+  });
+})();
+
+// ---- 人机对战（AI 执黑）----
+await (async () => {
+  storage.clear(); socks.length = 0; moveRows.length = 0; sqlLog.length = 0;
+  const pveRoom = new Room(ctx, { DB });
+  const PVE_CODE = 'BCD345';
+  const postPve = (path, body) => pveRoom.fetch(new Request(`https://do${path}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  }));
+  const wsPveReq = (cid) => new Request(`https://do/api/ws?r=${PVE_CODE}&cid=${cid}`, {
+    headers: { Upgrade: 'websocket' },
+  });
+  const sayPve = (ws, msg) => pveRoom.webSocketMessage(ws, JSON.stringify(msg));
+  const pveState = () => storage.get('state');
+
+  await postPve('/init', { code: PVE_CODE, mode: 'pve', aiSide: 'black', aiLevel: 'easy' });
+  t('人机房间初始化后电脑占据黑方座位', () => {
+    const s = pveState();
+    assert.equal(s.mode, 'pve');
+    assert.equal(s.aiSide, 'black');
+    assert.equal(s.seats.red, null);
+    assert.ok(s.seats.black);
+  });
+
+  const pj1 = await (await postPve('/join', { code: PVE_CODE, clientId: RED })).json();
+  const pj2 = await (await postPve('/join', { code: PVE_CODE, clientId: BLACK })).json();
+  t('AI 座位不会分配给真人，第三人只能旁观', () => {
+    assert.equal(pj1.seat, 'red');
+    assert.equal(pj2.seat, 'spectator');
+  });
+
+  await pveRoom.fetch(wsPveReq(RED));
+  const wsPve = socks[0];
+  await sayPve(wsPve, { type: 'ready', ready: true });
+  t('单人准备即开局，AI 方显示在线', () => {
+    const s = pveState();
+    assert.equal(s.status, 'playing');
+    assert.equal(s.turn, 'red');
+    assert.equal(s.ply, 0);
+    assert.deepEqual(lastState(wsPve).online, { red: true, black: true });
+  });
+
+  await sayPve(wsPve, { type: 'move', from: 64, to: 67 });
+  t('人类落子后 AI 自动应手并写入棋谱', () => {
+    const s = pveState();
+    assert.equal(s.ply, 2);
+    assert.equal(s.turn, 'red');
+    assert.equal(moveRows.length, 2);
+    assert.equal(moveRows[0][2], 'red');
+    assert.equal(moveRows[1][2], 'black');
+    assert.equal(lastState(wsPve).state.ply, 2);
+  });
+
+  await sayPve(wsPve, { type: 'resign' });
+  t('人机对战认输判电脑获胜', () => {
+    assert.equal(pveState().status, 'finished');
+    assert.equal(pveState().winner, 'black');
+  });
+
+  await sayPve(wsPve, { type: 'restart' });
+  t('人机重开保留 AI 配置并直接开局', () => {
+    const s = pveState();
+    assert.equal(s.status, 'playing');
+    assert.equal(s.mode, 'pve');
+    assert.equal(s.aiSide, 'black');
+    assert.equal(s.ply, 0);
+  });
+})();
+
+// ---- 人机对战（AI 执红先手）----
+await (async () => {
+  storage.clear(); socks.length = 0; moveRows.length = 0; sqlLog.length = 0;
+  const firstRoom = new Room(ctx, { DB });
+  const FIRST_CODE = 'CDE456';
+  const postFirst = (path, body) => firstRoom.fetch(new Request(`https://do${path}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  }));
+  const wsFirstReq = (cid) => new Request(`https://do/api/ws?r=${FIRST_CODE}&cid=${cid}`, {
+    headers: { Upgrade: 'websocket' },
+  });
+  const sayFirst = (ws, msg) => firstRoom.webSocketMessage(ws, JSON.stringify(msg));
+  const firstState = () => storage.get('state');
+
+  await postFirst('/init', { code: FIRST_CODE, mode: 'pve', aiSide: 'red', aiLevel: 'easy' });
+  const join = await (await postFirst('/join', { code: FIRST_CODE, clientId: BLACK })).json();
+  t('电脑执红时真人自动执黑', () => assert.equal(join.seat, 'black'));
+
+  await firstRoom.fetch(wsFirstReq(BLACK));
+  const wsBlack = socks[0];
+  await sayFirst(wsBlack, { type: 'ready', ready: true });
+  t('电脑执红时准备后自动先手', () => {
+    const s = firstState();
+    assert.equal(s.status, 'playing');
+    assert.equal(s.ply, 1);
+    assert.equal(s.turn, 'black');
+    assert.equal(moveRows[0][2], 'red');
+  });
+
+  await sayFirst(wsBlack, { type: 'resign' });
+  await sayFirst(wsBlack, { type: 'restart' });
+  t('电脑执红重开后再次自动先手', () => {
+    const s = firstState();
+    assert.equal(s.ply, 1);
+    assert.equal(s.turn, 'black');
+    assert.equal(s.winner, null);
   });
 })();
 

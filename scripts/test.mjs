@@ -11,6 +11,12 @@ const X = await import('data:text/javascript;base64,' + Buffer.from(code).toStri
 const {
   INITIAL_BOARD: B, idx, legalMoves, isLegal, applyMove, isInCheck, statusOf, describeMove, pieceAt,
 } = X;
+const aiOut = await build({
+  entryPoints: ['src/worker/ai.ts'],
+  bundle: true, write: false, format: 'esm', platform: 'neutral', target: 'es2022',
+});
+const AI = await import('data:text/javascript;base64,' + Buffer.from(aiOut.outputFiles[0].text).toString('base64'));
+const { chooseMove } = AI;
 
 const set = (b, i, p) => b.slice(0, i) + p + b.slice(i + 1);
 const empty = '.'.repeat(90);
@@ -101,6 +107,30 @@ t('落子与中文记谱', () => {
   assert.equal(pieceAt(after, m.to), 'C');
   assert.equal(describeMove(B, m), '炮八平五');
   assert.ok(legalMoves(B, 'red').length > 30);
+});
+
+t('AI 优先吃掉对方车', () => {
+  let c = empty;
+  c = set(c, idx(3, 9), 'K'); c = set(c, idx(4, 0), 'k');
+  c = set(c, idx(0, 5), 'R'); c = set(c, idx(8, 5), 'r');
+  assert.deepEqual(chooseMove(c, 'red', 'easy'), { from: idx(0, 5), to: idx(8, 5) });
+});
+
+t('AI 被将军时返回合法应将着法', () => {
+  let c = empty;
+  c = set(c, idx(4, 9), 'K'); c = set(c, idx(3, 0), 'k'); c = set(c, idx(4, 5), 'r');
+  assert.equal(isInCheck(c, 'red'), true);
+  const m = chooseMove(c, 'red', 'easy');
+  assert.ok(m);
+  assert.ok(isLegal(c, 'red', m));
+});
+
+t('AI 三档难度都能给出合法开局着法', () => {
+  for (const level of ['easy', 'normal', 'hard']) {
+    const m = chooseMove(B, 'red', level);
+    assert.ok(m);
+    assert.ok(isLegal(B, 'red', m));
+  }
 });
 
 console.log(`\n全部 ${count} 项规则断言通过 ✅`);

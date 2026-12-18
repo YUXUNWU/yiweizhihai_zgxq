@@ -1,10 +1,12 @@
-import { isInCheck } from '../shared/xiangqi';
-import type { RoomState, Seat, ServerMsg } from '../shared/protocol';
+import { isInCheck, other, type Side } from '../shared/xiangqi';
+import type { AiLevel, GameMode, RoomState, Seat, ServerMsg } from '../shared/protocol';
 import { BoardView } from './board';
 import { RoomSocket, type NetStatus } from './net';
 import qrcode from 'qrcode-generator';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
+const selectValue = (id: string): string =>
+  (document.getElementById(id) as unknown as HTMLSelectElement).value;
 const CODE_RE = /^[A-Z2-9]{6}$/;
 
 function getClientId(): string {
@@ -17,6 +19,25 @@ function getClientId(): string {
   return v;
 }
 const CID = getClientId();
+
+interface CreateRoomConfig { mode: GameMode; aiSide: Side | null; aiLevel: AiLevel }
+
+function parseAiLevel(v: string | null): AiLevel {
+  return v === 'easy' || v === 'hard' ? v : 'normal';
+}
+
+async function createRoom(config: CreateRoomConfig = {
+  mode: 'pvp', aiSide: null, aiLevel: 'normal',
+}): Promise<string> {
+  const res = await fetch('/api/rooms', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(config),
+  });
+  if (!res.ok) throw new Error('创建房间失败');
+  const data = await res.json() as { code: string };
+  return data.code;
+}
 
 let code = '';
 let state: RoomState | null = null;
@@ -82,9 +103,10 @@ function renderSeat(side: 'red' | 'black'): void {
   const s = state!;
   const el = $(`seat-${side}`);
   const isMe = you === side;
+  const isAi = s.mode === 'pve' && s.aiSide === side;
   const filled = !!s.seats[side];
-  const label = filled ? (isMe ? '我' : '对手') : '空位';
-  const conn = filled ? ` · ${online[side] ? '●在线' : '○离线'}` : '';
+  const label = isAi ? '电脑' : filled ? (isMe ? '我' : '对手') : '空位';
+  const conn = isAi ? ' · ●在线' : filled ? ` · ${online[side] ? '●在线' : '○离线'}` : '';
   const ready = s.ready[side] ? ' · <em class="ok">已就绪</em>' : '';
   el.innerHTML = `<b>${side === 'red' ? '红方' : '黑方'}${isMe ? ' · 我' : ''}</b><span>${label}${conn}${ready}</span>`;
   el.classList.toggle('me', isMe);
@@ -100,6 +122,9 @@ function renderHistory(): void {
 function render(): void {
   if (!state) return;
   const s = state;
+  const isPve = s.mode === 'pve';
+  $('btn-qr').hidden = isPve;
+  $('btn-copy').hidden = isPve;
   $('room-code').textContent = s.code;
   renderSeat('red');
   renderSeat('black');
@@ -108,11 +133,14 @@ function render(): void {
   let text = '';
   if (s.status === 'waiting') {
     if (you === 'spectator') text = '房间已满，您正在旁观';
+    else if (isPve) text = '人机对战 · 点击「准备」开始';
     else if (!s.seats.red || !s.seats.black) text = '等待对手加入 · 扫码或分享链接邀请';
     else if (!s.ready[you as 'red' | 'black']) text = '双方已就座，请点击「准备」';
     else text = '您已准备，等待对手准备…';
   } else if (s.status === 'playing') {
-    text = `${s.turn === 'red' ? '红方' : '黑方'}行棋${isInCheck(s.board, s.turn) ? ' · 将军！' : ''}${s.turn === you ? ' · 轮到您' : ' · 对方思考中'}`;
+    const turnText = s.turn === you ? ' · 轮到您'
+      : isPve && s.turn === s.aiSide ? ' · 电脑思考中' : ' · 对方思考中';
+    text = `${s.turn === 'red' ? '红方' : '黑方'}行棋${isInCheck(s.board, s.turn) ? ' · 将军！' : ''}${turnText}`;
   } else {
     text = `对局结束 · ${s.winner === 'red' ? '红方胜' : '黑方胜'}（${s.reason}）`;
   }
@@ -161,11 +189,23 @@ function bindUI(): void {
   };
   $('btn-resign').onclick = () => { if (confirm('确定认输吗？')) net?.send({ type: 'resign' }); };
   $('btn-restart').onclick = () => net?.send({ type: 'restart' });
+  $('btn-ai').onclick = () => { $('ai-modal').hidden = false; };
+  $('btn-ai-close').onclick = () => { $('ai-modal').hidden = true; };
+  $('ai-modal').onclick = (e) => { if (e.target === $('ai-modal')) $('ai-modal').hidden = true; };
+  $('btn-ai-start').onclick = async () => {
+    const humanSide = selectValue('ai-human-side') === 'black' ? 'black' : 'red';
+    const aiSide = other(humanSide);
+    const aiLevel = parseAiLevel(selectValue('ai-level'));
+    try {
+      const c = await createRoom({ mode: 'pve', aiSide, aiLevel });
+      location.href = `/?r=${c}`;
+    } catch { toast('创建人机对局失败，请重试'); }
+  };
   $('btn-new').onclick = async () => {
-    const res = await fetch('/api/rooms', { method: 'POST' });
-    if (!res.ok) return toast('开房间失败，请重试');
-    const d = await res.json() as { code: string };
-    location.href = `/?r=${d.code}`;
+    try {
+      const c = await createRoom();
+      location.href = `/?r=${c}`;
+    } catch { toast('开房间失败，请重试'); }
   };
   $('btn-join').onclick = () => { $('join-modal').hidden = false; $<HTMLInputElement>('join-input').focus(); };
   $('btn-join-close').onclick = () => { $('join-modal').hidden = true; };
@@ -187,11 +227,15 @@ async function boot(): Promise<void> {
     const params = new URLSearchParams(location.search);
     let c = (params.get('r') ?? '').toUpperCase();
     if (!c) {
-      // 点开链接即进入游戏房间界面：自动开一个房间
-      const res = await fetch('/api/rooms', { method: 'POST' });
-      if (!res.ok) throw new Error('创建房间失败');
-      const d = await res.json() as { code: string };
-      c = d.code;
+      // 无房间号时自动开局；?ai=1&aiSide=red&level=hard 可直接进入人机对局
+      const config: CreateRoomConfig = params.get('ai') === '1'
+        ? {
+          mode: 'pve',
+          aiSide: params.get('aiSide') === 'red' ? 'red' : 'black',
+          aiLevel: parseAiLevel(params.get('level')),
+        }
+        : { mode: 'pvp', aiSide: null, aiLevel: 'normal' };
+      c = await createRoom(config);
       history.replaceState(null, '', `/?r=${c}`);
     }
     if (!CODE_RE.test(c)) { $('status-text').textContent = '房间号无效'; return; }
