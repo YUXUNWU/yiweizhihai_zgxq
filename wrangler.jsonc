@@ -36,7 +36,7 @@
 		{
 			"binding": "DB",
 			"database_name": "xiangqi-db",
-			"database_id": "00000000-0000-0000-0000-000000000000"
+			"database_id": "1ff2b0e1-a625-42dd-a71e-cf0b6e4e8b4d"
 		},
 		{
 			"binding": "xiangqi_db",
