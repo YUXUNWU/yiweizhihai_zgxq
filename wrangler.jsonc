@@ -1,0 +1,37 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // Worker 名称 = *.workers.dev 的子域名前缀；Cloudflare Git 集成要求与控制台 Worker 名一致
+  "name": "xiangqi-room",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-04-07",
+  "compatibility_flags": ["nodejs_compat"],
+
+  // 前端静态资源：由 Cloudflare 边缘直接返回，不消耗 Worker 请求额度
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application"
+  },
+
+  // 房间实时状态：一个房间 = 一个 Durable Object（idFromName(房间码)）
+  "durable_objects": {
+    "bindings": [
+      { "name": "ROOM", "class_name": "Room" }
+    ]
+  },
+  // 新账号只能用 SQLite 后端的 DO 命名空间
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Room"] }
+  ],
+
+  // 房间/棋谱持久化。database_id 必须先执行 wrangler d1 create 后替换（见部署操作文档）
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "xiangqi-db",
+      "database_id": "00000000-0000-0000-0000-000000000000"
+    }
+  ],
+
+  "observability": { "enabled": true }
+}

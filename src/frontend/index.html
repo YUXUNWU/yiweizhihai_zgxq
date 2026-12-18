@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#8c2b21">
+  <meta name="description" content="中国象棋 H5 联机对弈：开房间、扫码邀请、双人就绪即开玩，免登录免费">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <title>中国象棋 · 联机对弈</title>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">象</span>
+        <div><h1>中国象棋</h1><p>双人联机 · 免登录 · 免费</p></div>
+      </div>
+      <div class="net" id="net"><i></i><span id="net-text">连接中</span></div>
+    </header>
+
+    <section class="roombar">
+      <div class="room-code"><span>房间号</span><strong id="room-code">------</strong></div>
+      <button class="mini" id="btn-qr">扫码邀请</button>
+      <button class="mini" id="btn-copy">复制链接</button>
+    </section>
+
+    <section class="seats">
+      <div class="seat red" id="seat-red"><b>红方</b><span>空位</span></div>
+      <div class="vs">VS</div>
+      <div class="seat black" id="seat-black"><b>黑方</b><span>空位</span></div>
+    </section>
+
+    <div id="board-wrap"><canvas id="board"></canvas></div>
+
+    <div class="status" id="status-text">正在进入房间…</div>
+
+    <div class="actions">
+      <button id="btn-ready" class="primary">准备</button>
+      <button id="btn-resign">认输</button>
+      <button id="btn-restart">再来一局</button>
+    </div>
+    <div class="actions secondary">
+      <button id="btn-new">开新房间</button>
+      <button id="btn-join">进房间</button>
+      <button id="btn-history">棋谱</button>
+    </div>
+
+    <section class="history" id="history-panel" hidden>
+      <h2>本局棋谱</h2>
+      <ol id="history-list"></ol>
+    </section>
+
+    <footer>Cloudflare Workers · Durable Objects · D1 免费驱动</footer>
+  </div>
+
+  <div class="modal" id="qr-modal" hidden>
+    <div class="modal-card">
+      <h2>扫码邀请好友</h2>
+      <p>用手机相机 / 微信扫一扫，点开即进入本房间</p>
+      <div class="qr-box" id="qr-box"></div>
+      <div class="invite-link" id="invite-link"></div>
+      <div class="modal-actions">
+        <button class="primary" id="btn-copy2">复制房间链接</button>
+        <button id="btn-qr-close">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="join-modal" hidden>
+    <div class="modal-card">
+      <h2>进入指定房间</h2>
+      <p>输入好友发来的 6 位房间号</p>
+      <input id="join-input" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="例如 AB3K9T">
+      <div class="modal-actions">
+        <button class="primary" id="btn-join-ok">进入房间</button>
+        <button id="btn-join-close">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+  <script src="/app.js"></script>
+</body>
+</html>

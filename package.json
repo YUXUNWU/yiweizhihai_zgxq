@@ -1,0 +1,31 @@
+{
+  "name": "xiangqi-cloudflare",
+  "version": "1.0.0",
+  "private": true,
+  "description": "中国象棋 H5 联机对弈：Cloudflare Workers + Durable Objects + D1 全免费方案",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "npm run build && wrangler dev",
+    "deploy": "npm run build && wrangler d1 migrations apply xiangqi-db --remote && wrangler deploy",
+    "test": "node scripts/test.mjs && node scripts/e2e.mjs",
+    "test:e2e": "node scripts/e2e.mjs",
+    "check": "tsc --noEmit",
+    "d1:create": "wrangler d1 create xiangqi-db",
+    "d1:local": "wrangler d1 migrations apply xiangqi-db --local",
+    "d1:remote": "wrangler d1 migrations apply xiangqi-db --remote"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250101.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.9.0",
+    "wrangler": "^4.34.0"
+  },
+  "dependencies": {
+    "qrcode-generator": "^1.4.4"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "license": "MIT"
+}

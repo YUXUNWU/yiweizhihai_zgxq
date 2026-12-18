@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <circle cx="32" cy="32" r="30" fill="#f7e8c6" stroke="#d9b46a" stroke-width="3"/>
+  <circle cx="32" cy="32" r="25" fill="none" stroke="#b3271e" stroke-width="2"/>
+  <text x="32" y="44" text-anchor="middle" font-size="36" font-family="serif" font-weight="bold" fill="#b3271e">象</text>
+</svg>
